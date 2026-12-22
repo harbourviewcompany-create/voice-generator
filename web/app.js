@@ -53,7 +53,12 @@ async function speak(){
   $("speak").disabled=true;
   status("Generating voice…");
   try{
-    const response=await fetch("/api/tts",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text,profile:$("profile").value})});
+    const response=await fetch("/api/tts",{method:"POST",headers:{"Content-Type":"application/json","x-tts-token":localStorage.getItem("ttsToken")||""},body:JSON.stringify({text,profile:$("profile").value})});
+    if(response.status===401){
+      const code=window.prompt("Access code for neural voice (cancel to use device voice)");
+      if(code)localStorage.setItem("ttsToken",code.trim());
+      if(code){$("speak").disabled=false;status("Code saved. Press speak again.");return;}
+    }
     if(response.ok){
       const blob=await response.blob();
       const url=URL.createObjectURL(blob);
@@ -62,6 +67,7 @@ async function speak(){
       audio.onerror=()=>{status("Audio playback failed");URL.revokeObjectURL(url);};
       await audio.play();
       status("Playing neural voice");
+      $("speak").disabled=false;
       return;
     }
   }catch(e){/* Neural service not configured: use device voice. */}

@@ -1,5 +1,9 @@
 module.exports=async function(req,res){
   if(req.method!=="POST"){res.setHeader("Allow","POST");return res.status(405).json({error:"Method not allowed"});}
+  const expected=process.env.TTS_ACCESS_TOKEN;
+  if(!expected)return res.status(503).json({error:"Neural speech is not configured"});
+  const digest=v=>require("node:crypto").createHash("sha256").update(String(v||"")).digest();
+  if(!require("node:crypto").timingSafeEqual(digest(req.headers["x-tts-token"]),digest(expected)))return res.status(401).json({error:"Unauthorized"});
   if(!process.env.OPENAI_API_KEY)return res.status(503).json({error:"Neural speech is not configured"});
   const {text,profile}=req.body||{};
   if(typeof text!=="string"||!text.trim()||text.length>3000)return res.status(400).json({error:"Text must be 1–3000 characters"});
