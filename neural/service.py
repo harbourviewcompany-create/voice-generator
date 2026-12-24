@@ -1,12 +1,28 @@
 """Local-only HTTP service. No public deployment or remote authentication."""
 import json
+import os
+import hmac
+import base64
 import tempfile
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from neural.generate import generate, validate
 
 class Handler(BaseHTTPRequestHandler):
+    def authorized(self):
+        token=os.environ.get('STUDIO_PASSWORD')
+        if not token:
+            return self.server.server_address[0]=='127.0.0.1'
+        expected='Basic '+base64.b64encode(('studio:'+token).encode()).decode()
+        if hmac.compare_digest(self.headers.get('Authorization','').encode(),expected.encode()):
+            return True
+        self.send_response(401)
+        self.send_header('WWW-Authenticate','Basic realm="Willow"')
+        self.end_headers()
+        return False
+
     def do_GET(self):
+        if not self.authorized(): return
         if self.path != "/":
             self.send_error(404)
             return
@@ -18,10 +34,11 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_POST(self):
+        if not self.authorized(): return
         if self.path != "/synthesize":
             self.send_error(404)
             return
-        if self.headers.get("Origin") != "http://127.0.0.1:8765":
+        if self.headers.get("Origin") != os.environ.get("STUDIO_ORIGIN","http://127.0.0.1:8765"):
             self.send_error(403)
             return
         try:
@@ -53,4 +70,7 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
 if __name__=="__main__":
-    HTTPServer(("127.0.0.1",8765),Handler).serve_forever()
+    host=os.environ.get("STUDIO_HOST","127.0.0.1")
+    if host != "127.0.0.1" and not all(os.environ.get(k) for k in ("STUDIO_PASSWORD","STUDIO_ORIGIN")):
+        raise RuntimeError("Remote preview requires password and trusted origin")
+    HTTPServer((host,int(os.environ.get("PORT","8765"))),Handler).serve_forever()
