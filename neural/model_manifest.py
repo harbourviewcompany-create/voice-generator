@@ -24,3 +24,23 @@ def capture():
 
 if __name__ == "__main__":
     print(json.dumps(capture(),indent=2))
+
+def verify(manifest):
+    import re
+    import hmac
+    if manifest.get("repo") != REPO or not re.fullmatch(r"[0-9a-f]{40}",manifest.get("revision","")):
+        raise ValueError("Invalid model revision")
+    if set(manifest.get("sha256",{})) != set(FILES):
+        raise ValueError("Incomplete checkpoint manifest")
+    paths={}
+    for name in FILES:
+        expected=manifest["sha256"][name]
+        if not re.fullmatch(r"[0-9a-f]{64}",expected):
+            raise ValueError("Invalid checkpoint digest")
+        path=Path(hf_hub_download(REPO,name,revision=manifest["revision"]))
+        with path.open("rb") as stream:
+            actual=hashlib.file_digest(stream,"sha256").hexdigest()
+        if not hmac.compare_digest(actual,expected):
+            raise RuntimeError("Checkpoint integrity failure: "+name)
+        paths[name]=path
+    return paths
