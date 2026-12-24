@@ -15,3 +15,6 @@ Run from repository root: `python -m pip install -r neural/requirements.txt` (sy
 - Implement phoneme/prosody control, acoustic analysis, optimization and durable studio integration.
 - Execute real inference, listening tests, latency/memory measurements and mobile certification.
 - No paid infrastructure authorized; no deployment or merge performed.
+
+## VG-001 runtime recovery
+Run 51488954181 failed in spaCy curated transformers because torch.jit.script was unavailable. Pin compatible candidate runtime versions, explicitly install English linguistic model, check JIT availability and run acoustic tests with dependencies installed. Correction requires exact-head execution. No recording retrieved yet.
