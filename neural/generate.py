@@ -8,6 +8,16 @@ import tempfile
 import wave
 import math
 import struct
+from functools import lru_cache
+from threading import RLock
+
+_inference_lock = RLock()
+
+@lru_cache(maxsize=2)
+def get_pipeline(device):
+    from kokoro import KPipeline
+    return KPipeline(lang_code='a', repo_id='hexgrad/Kokoro-82M', device=device)
+
 
 def validate(text, speed):
     if not text.strip() or len(text) > 4000:
@@ -32,10 +42,10 @@ def generate(text, speed, output, device):
     validate(text, speed)
     import numpy as np
     import soundfile as sf
-    from kokoro import KPipeline
-    pipeline = KPipeline(lang_code="a", repo_id="hexgrad/Kokoro-82M", device=device)
-    chunks = [audio.detach().cpu().numpy() if hasattr(audio, "detach") else np.asarray(audio)
-              for _, _, audio in pipeline(text, voice="af_heart", speed=speed)]
+    with _inference_lock:
+        pipeline = get_pipeline(device)
+        chunks = [audio.detach().cpu().numpy() if hasattr(audio, "detach") else np.asarray(audio)
+                  for _, _, audio in pipeline(text, voice="af_heart", speed=speed)]
     if not chunks:
         raise RuntimeError("No audio generated")
     audio = np.concatenate(chunks)
