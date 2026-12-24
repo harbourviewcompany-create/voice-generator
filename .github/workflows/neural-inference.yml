@@ -1,0 +1,36 @@
+name: Neural inference
+on:
+  pull_request:
+    paths: ['neural/**', '.github/workflows/neural-inference.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inference:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: sudo apt-get update && sudo apt-get install -y espeak-ng libsndfile1
+      - run: python -m pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+      - run: python -m pip install -r neural/requirements.txt -r neural/requirements-analysis.txt
+      - run: python -m pip install https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl
+      - run: python -m pip check
+      - run: python -c "import torch, spacy, click; assert callable(torch.jit.script); spacy.load('en_core_web_sm')"
+      - run: python -m unittest discover -s neural
+      - run: |
+          mkdir -p evidence
+          python -m neural.generate --text "Hey. I hope your day is going well. Take your time, there's no rush." --output evidence/baseline.wav > evidence/receipt.json
+          python -c "from neural.generate import inspect_wav; import json; m=inspect_wav('evidence/baseline.wav'); assert m['duration_seconds'] > 1 and m['clipped_samples'] == 0; print(json.dumps(m))"
+          python -m neural.acoustics evidence/baseline.wav > evidence/acoustics.json
+          python -c "from neural.phonetics import measure; import json; print(json.dumps(measure('evidence/baseline.wav')))" > evidence/phonetics.json
+          python -m neural.model_manifest > evidence/model-manifest.json
+          python -m pip freeze > evidence/dependencies.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: neural-baseline-evidence
+          path: evidence/
+          retention-days: 7
