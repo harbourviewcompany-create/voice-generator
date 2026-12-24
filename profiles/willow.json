@@ -1,0 +1,16 @@
+{
+  "id": "willow",
+  "name": "Willow",
+  "gender": "female",
+  "age": "18-25",
+  "accent": "Canadian English (Ontario)",
+  "timbre": "soft, warm, smooth",
+  "style": "gentle conversational",
+  "status": "uncertified",
+  "baseline": {
+    "engine": "kokoro",
+    "voice": "af_heart",
+    "speed": 0.94,
+    "accent_verified": false
+  }
+}
