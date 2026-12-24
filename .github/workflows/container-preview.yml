@@ -1,0 +1,30 @@
+name: Container preview
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t willow-preview .
+      - run: |
+          docker run -d --name willow -p 127.0.0.1:8765:8765 -e STUDIO_HOST=0.0.0.0 -e STUDIO_PASSWORD=ci-only -e STUDIO_ORIGIN=http://127.0.0.1:8765 willow-preview
+          for i in $(seq 1 30); do
+            if curl -fsS -u studio:ci-only http://127.0.0.1:8765/ > studio.html; then break; fi
+            sleep 2
+          done
+          grep -q Willow studio.html
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8765/)" = 401
+          test "$(curl -s -o /dev/null -w '%{http_code}' -u studio:ci-only -X POST http://127.0.0.1:8765/synthesize)" = 403
+          curl --max-time 300 -fsS -u studio:ci-only -H 'Origin: http://127.0.0.1:8765' -H 'Content-Type: application/json' -d '{"text":"Hello. I hope your day is going well.","speed":0.94}' http://127.0.0.1:8765/synthesize -o preview.wav
+          python -c "import wave; f=wave.open('preview.wav'); assert f.getnframes()>f.getframerate()"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: container-preview-recording
+          path: preview.wav
+      - if: always()
+        run: docker logs willow || true
