@@ -15,12 +15,17 @@ jobs:
         with:
           python-version: '3.11'
       - run: sudo apt-get update && sudo apt-get install -y espeak-ng libsndfile1
-      - run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
-      - run: python -m pip install -r neural/requirements.txt
+      - run: python -m pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+      - run: python -m pip install -r neural/requirements.txt -r neural/requirements-analysis.txt
+      - run: python -m spacy download en_core_web_sm
+      - run: python -c "import torch; assert callable(torch.jit.script)"
+      - run: python -m unittest discover -s neural
       - run: |
           mkdir -p evidence
           python -m neural.generate --text "Hey. I hope your day is going well. Take your time, there's no rush." --output evidence/baseline.wav > evidence/receipt.json
           python -c "from neural.generate import inspect_wav; import json; m=inspect_wav('evidence/baseline.wav'); assert m['duration_seconds'] > 1 and m['clipped_samples'] == 0; print(json.dumps(m))"
+          python -m neural.acoustics evidence/baseline.wav > evidence/acoustics.json
+          python -c "from neural.phonetics import measure; import json; print(json.dumps(measure('evidence/baseline.wav')))" > evidence/phonetics.json
           python -m pip freeze > evidence/dependencies.txt
       - uses: actions/upload-artifact@v4
         with:
