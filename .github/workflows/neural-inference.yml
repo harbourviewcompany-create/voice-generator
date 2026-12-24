@@ -27,6 +27,7 @@ jobs:
           python -c "from neural.generate import inspect_wav; import json; m=inspect_wav('evidence/baseline.wav'); assert m['duration_seconds'] > 1 and m['clipped_samples'] == 0; print(json.dumps(m))"
           python -m neural.acoustics evidence/baseline.wav > evidence/acoustics.json
           python -c "from neural.phonetics import measure; import json; print(json.dumps(measure('evidence/baseline.wav')))" > evidence/phonetics.json
+          python -m neural.model_manifest > evidence/model-manifest.json
           python -m pip freeze > evidence/dependencies.txt
       - uses: actions/upload-artifact@v4
         with:
