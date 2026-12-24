@@ -18,3 +18,5 @@ Run from repository root: `python -m pip install -r neural/requirements.txt` (sy
 
 ## VG-001 runtime recovery
 Run 51488954181 failed in spaCy curated transformers because torch.jit.script was unavailable. Pin compatible candidate runtime versions, explicitly install English linguistic model, check JIT availability and run acoustic tests with dependencies installed. Correction requires exact-head execution. No recording retrieved yet.
+
+Run 51489859004: dependency installation succeeded; spaCy CLI failed importing click. Explicitly pin Click and Typer, install versioned English model wheel directly, run pip check and load model before synthesis. Pending verification.
