@@ -4,3 +4,5 @@ numpy>=1.26,<3
 spacy==3.8.7
 transformers==4.51.3
 huggingface-hub==0.30.2
+click==8.1.8
+typer==0.15.4
