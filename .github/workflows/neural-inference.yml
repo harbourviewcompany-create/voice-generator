@@ -1,0 +1,29 @@
+name: Neural inference
+on:
+  pull_request:
+    paths: ['neural/**', '.github/workflows/neural-inference.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inference:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: sudo apt-get update && sudo apt-get install -y espeak-ng libsndfile1
+      - run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - run: python -m pip install -r neural/requirements.txt
+      - run: |
+          mkdir -p evidence
+          python -m neural.generate --text "Hey. I hope your day is going well. Take your time, there's no rush." --output evidence/baseline.wav > evidence/receipt.json
+          python -c "from neural.generate import inspect_wav; import json; m=inspect_wav('evidence/baseline.wav'); assert m['duration_seconds'] > 1 and m['clipped_samples'] == 0; print(json.dumps(m))"
+          python -m pip freeze > evidence/dependencies.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: neural-baseline-evidence
+          path: evidence/
+          retention-days: 7
