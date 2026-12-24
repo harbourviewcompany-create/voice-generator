@@ -6,9 +6,36 @@ import base64
 import tempfile
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, HTTPServer
+from threading import BoundedSemaphore
+from socketserver import ThreadingMixIn
+
+class BoundedServer(ThreadingMixIn, HTTPServer):
+    daemon_threads=True
+    request_queue_size=4
+    slots=BoundedSemaphore(2)
+    def process_request(self, request, address):
+        if not self.slots.acquire(blocking=False):
+            self.shutdown_request(request)
+            return
+        try:
+            super().process_request(request,address)
+        except BaseException:
+            self.slots.release()
+            raise
+    def process_request_thread(self,request,address):
+        try:
+            super().process_request_thread(request,address)
+        finally:
+            self.slots.release()
+
+admission=BoundedSemaphore(1)
 from neural.generate import generate, validate
 
 class Handler(BaseHTTPRequestHandler):
+    def setup(self):
+        self.request.settimeout(15)
+        super().setup()
+
     def authorized(self):
         token=os.environ.get('STUDIO_PASSWORD')
         if not token:
@@ -54,14 +81,21 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError,TypeError,KeyError):
             self.send_error(400,"Invalid synthesis request")
             return
+        if not admission.acquire(blocking=False):
+            self.send_error(503,'Engine busy')
+            return
         try:
             with tempfile.TemporaryDirectory() as d:
                 path=Path(d)/"speech.wav"
                 generate(text,speed,path,"cpu")
+                if path.stat().st_size > 24000000:
+                    raise RuntimeError("Audio exceeds response budget")
                 body=path.read_bytes()
         except Exception:
             self.send_error(503,"Synthesis unavailable")
             return
+        finally:
+            admission.release()
         self.send_response(200)
         self.send_header("Content-Type","audio/wav")
         self.send_header("Content-Length",str(len(body)))
@@ -73,4 +107,4 @@ if __name__=="__main__":
     host=os.environ.get("STUDIO_HOST","127.0.0.1")
     if host != "127.0.0.1" and not all(os.environ.get(k) for k in ("STUDIO_PASSWORD","STUDIO_ORIGIN")):
         raise RuntimeError("Remote preview requires password and trusted origin")
-    HTTPServer((host,int(os.environ.get("PORT","8765"))),Handler).serve_forever()
+    BoundedServer((host,int(os.environ.get("PORT","8765"))),Handler).serve_forever()
